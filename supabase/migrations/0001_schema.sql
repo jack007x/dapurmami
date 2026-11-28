@@ -1,7 +1,7 @@
 -- 0001_schema.sql — Dapur Mami
 -- Made-to-order brownies: tanpa kolom stok.
 
-create extension if not exists "uuid-ossp";
+
 
 -- 1 admin = 1 user auth. Tabel ini menandai user mana yang boleh kelola toko.
 create table public.admins (
@@ -11,7 +11,7 @@ create table public.admins (
 );
 
 create table public.categories (
-  id         uuid primary key default uuid_generate_v4(),
+  id         uuid primary key default gen_random_uuid(),
   name       text not null,
   slug       text not null unique,
   sort_order integer not null default 0,
@@ -19,7 +19,7 @@ create table public.categories (
 );
 
 create table public.products (
-  id          uuid primary key default uuid_generate_v4(),
+  id          uuid primary key default gen_random_uuid(),
   name        text not null,
   slug        text not null unique,
   description text,
@@ -37,7 +37,7 @@ create index products_category_idx on public.products(category_id);
 create index products_active_idx   on public.products(is_active);
 
 create table public.orders (
-  id             uuid primary key default uuid_generate_v4(),
+  id             uuid primary key default gen_random_uuid(),
   order_code     text not null unique,               -- DM-XXXXXX
   customer_name  text not null,
   customer_phone text not null,
@@ -53,7 +53,7 @@ create index orders_status_idx  on public.orders(status);
 create index orders_created_idx on public.orders(created_at desc);
 
 create table public.order_items (
-  id         uuid primary key default uuid_generate_v4(),
+  id         uuid primary key default gen_random_uuid(),
   order_id   uuid not null references public.orders(id) on delete cascade,
   product_id uuid references public.products(id) on delete set null,
   product_name text not null,                        -- snapshot nama saat order
