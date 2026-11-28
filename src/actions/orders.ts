@@ -1,0 +1,123 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { orderPayloadSchema } from "@/lib/validations";
+
+export type CreateOrderResult =
+  | { ok: true; orderCode: string }
+  | { ok: false; error: string };
+
+/**
+ * Buat pesanan baru dari keranjang publik.
+ * Total DIHITUNG server lewat RPC `create_order_with_items` (anti manipulasi harga).
+ */
+export async function createOrder(formData: FormData): Promise<CreateOrderResult> {
+  const itemsRaw = formData.get("items") as string | null;
+  let itemsParsed: unknown;
+  try {
+    itemsParsed = itemsRaw ? JSON.parse(itemsRaw) : [];
+  } catch {
+    return { ok: false, error: "Data keranjang tidak valid" };
+  }
+
+  const parsed = orderPayloadSchema.safeParse({
+    customer_name: formData.get("customer_name"),
+    customer_phone: formData.get("customer_phone"),
+    pickup_method: formData.get("pickup_method") ?? "pickup",
+    address: formData.get("address"),
+    notes: formData.get("notes"),
+    items: itemsParsed,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Form tidak valid" };
+  }
+
+  const supabase = await createClient();
+  const d = parsed.data;
+
+  const { data, error } = await supabase.rpc("create_order_with_items", {
+    p_customer_name: d.customer_name,
+    p_customer_phone: d.customer_phone,
+    p_address: d.pickup_method === "delivery" ? (d.address ?? "") : "",
+    p_notes: d.notes ?? "",
+    p_pickup_method: d.pickup_method,
+    p_items: d.items.map((i) => ({
+      product_id: i.product_id,
+      variant: i.variant,
+      quantity: i.quantity,
+    })),
+  });
+
+  if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) return { ok: false, error: "Gagal membuat pesanan" };
+
+  const order = data[0];
+
+  // ponytail: template WA dibangun di klien dari cart yang masih di memori.
+  // Total server sudah tervalidasi via RPC. Kalau butuh template 100% dari
+  // server, pindahkan buildWhatsAppUrl ke action ini.
+  revalidatePath("/admin/pesanan");
+  return { ok: true, orderCode: order.order_code };
+}
+
+/** Ubah status pesanan (admin). */
+export async function updateOrderStatus(orderId: string, status: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/admin/login");
+
+  const allowed = ["pending", "confirmed", "baking", "done", "cancelled"] as const;
+  if (!allowed.includes(status as typeof allowed[number])) {
+    return { ok: false as const, error: "Status tidak valid" };
+  }
+
+  const { error } = await supabase
+    .from("orders")
+    .update({ status: status as typeof allowed[number] })
+    .eq("id", orderId);
+  if (error) return { ok: false as const, error: error.message };
+
+  revalidatePath("/admin/pesanan");
+  return { ok: true as const };
+}
+
+/** Ringkasan angka untuk dashboard admin. */
+export async function getAdminStats() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/admin/login");
+
+  const [orders, products] = await Promise.all([
+    supabase.from("orders").select("status"),
+    supabase.from("products").select("id", { count: "exact", head: true }),
+  ]);
+
+  const list = (orders.data ?? []) as { status: string }[];
+  return {
+    pending: list.filter((o) => o.status === "pending").length,
+    baking: list.filter((o) => o.status === "baking" || o.status === "confirmed").length,
+    done: list.filter((o) => o.status === "done").length,
+    products: products.count ?? 0,
+  };
+}
+
+/** Ambil daftar pesanan untuk dashboard (admin only). */
+export async function getAdminOrders() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/admin/login");
+
+  const { data, error } = await supabase
+    .from("orders")
+    .select("*, items:order_items(*)")
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (error) {
+    console.error("getAdminOrders:", error.message);
+    return [];
+  }
+  return data ?? [];
+}
