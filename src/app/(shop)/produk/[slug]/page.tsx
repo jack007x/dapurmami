@@ -58,14 +58,30 @@ export default async function ProductPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
+      <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 md:mb-4">
         <Link href="/katalog">
           <ArrowLeft /> Kembali ke katalog
         </Link>
       </Button>
 
-      <div className="grid gap-8 md:grid-cols-2">
-        <div className="relative aspect-square overflow-hidden rounded-3xl bg-muted">
+      {/* Gambar di atas pada layar HP, lalu info & aksi beli langsung di bawahnya. */}
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl bg-muted md:hidden">
+        {product.image_url ? (
+          <Image
+            src={product.image_url}
+            alt={product.name}
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-6xl">🍰</div>
+        )}
+      </div>
+
+      <div className="mt-5 grid gap-8 md:grid-cols-2">
+        <div className="relative hidden aspect-square overflow-hidden rounded-3xl bg-muted md:block">
           {product.image_url ? (
             <Image
               src={product.image_url}

@@ -52,7 +52,7 @@ export default async function HomePage() {
 
           <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-3xl shadow-2xl">
             <Image
-              src={products[0]?.image_url ?? "https://images.unsplash.com/photo-1606313564722-487f4b0b4c78?w=800&q=80"}
+              src={products[0]?.image_url ?? "/brand/og.jpg"}
               alt="Brownies Dapur Mami"
               fill
               priority
