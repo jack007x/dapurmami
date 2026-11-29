@@ -4,14 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { orderPayloadSchema } from "@/lib/validations";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export type CreateOrderResult =
-  | { ok: true; orderCode: string }
+  | { ok: true; orderCode: string; whatsappUrl: string }
   | { ok: false; error: string };
 
 /**
  * Buat pesanan baru dari keranjang publik.
- * Total DIHITUNG server lewat RPC `create_order_with_items` (anti manipulasi harga).
+ * Total & harga varian DIHITUNG server lewat RPC `create_order_with_items`
+ * (anti manipulasi harga). Template WhatsApp dibangun dari data DB, bukan klien.
  */
 export async function createOrder(formData: FormData): Promise<CreateOrderResult> {
   const itemsRaw = formData.get("items") as string | null;
@@ -55,11 +57,31 @@ export async function createOrder(formData: FormData): Promise<CreateOrderResult
 
   const order = data[0];
 
-  // ponytail: template WA dibangun di klien dari cart yang masih di memori.
-  // Total server sudah tervalidasi via RPC. Kalau butuh template 100% dari
-  // server, pindahkan buildWhatsAppUrl ke action ini.
+  // Ambil item TERAUTORISASI dari DB untuk template WA (bukan dari klien).
+  const { data: items } = await supabase
+    .from("order_items")
+    .select("product_name, variant, quantity, unit_price, subtotal")
+    .eq("order_id", order.order_id);
+
+  const whatsappUrl = buildWhatsAppUrl({
+    orderCode: order.order_code,
+    customerName: d.customer_name,
+    customerPhone: d.customer_phone,
+    pickupMethod: d.pickup_method,
+    address: d.pickup_method === "delivery" ? d.address : null,
+    notes: d.notes,
+    items: (items ?? []).map((it) => ({
+      name: it.product_name,
+      variant: it.variant,
+      quantity: it.quantity,
+      unit_price: it.unit_price,
+      subtotal: it.subtotal,
+    })),
+    total: order.total_amount,
+  });
+
   revalidatePath("/admin/pesanan");
-  return { ok: true, orderCode: order.order_code };
+  return { ok: true, orderCode: order.order_code, whatsappUrl };
 }
 
 /** Ubah status pesanan (admin). */

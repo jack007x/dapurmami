@@ -12,10 +12,12 @@ export const metadata: Metadata = {
 export default async function CheckoutSuccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ order?: string }>;
+  searchParams: Promise<{ order?: string; wa?: string }>;
 }) {
-  const { order } = await searchParams;
-  const adminWa = process.env.NEXT_PUBLIC_ADMIN_WA ?? "6282173211826";
+  const { order, wa } = await searchParams;
+  // URL WA dibangun server (di action) lalu dikirim lewat query string.
+  // Tombol <a> server-rendered → klik user = gesture valid, tak kena popup blocker.
+  const waUrl = wa ? decodeURIComponent(wa) : null;
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
@@ -32,17 +34,23 @@ export default async function CheckoutSuccessPage({
             </p>
           )}
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Pesanan sudah kami simpan. Jika jendela WhatsApp belum terbuka, klik
-            tombol di bawah untuk mengirim detail pesanan ke admin.
+            Pesanan sudah kami simpan. Klik tombol di bawah untuk mengirim detail
+            pesanan ke admin via WhatsApp.
           </p>
           <div className="flex w-full flex-col gap-2 pt-2">
-            <Button asChild size="lg">
-              <a href={`https://wa.me/${adminWa}`} target="_blank" rel="noopener noreferrer">
-                <MessageCircle /> Buka WhatsApp
-              </a>
-            </Button>
+            {waUrl ? (
+              <Button asChild size="lg">
+                <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle /> Kirim pesanan via WhatsApp
+                </a>
+              </Button>
+            ) : (
+              <Button asChild size="lg" variant="outline">
+                <Link href="/katalog">Kembali ke katalog</Link>
+              </Button>
+            )}
             <Button asChild variant="outline">
-              <Link href="/katalog">Kembali ke katalog</Link>
+              <Link href="/katalog">Lihat produk lain</Link>
             </Button>
           </div>
         </CardContent>

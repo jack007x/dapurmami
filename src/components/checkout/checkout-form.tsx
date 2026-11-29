@@ -28,7 +28,6 @@ import {
 import { useCart, itemKey } from "@/components/cart/cart-provider";
 import { checkoutSchema, type CheckoutFormValues } from "@/lib/validations";
 import { formatRupiah } from "@/lib/format";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { createOrder } from "@/actions/orders";
 
 export function CheckoutForm() {
@@ -79,28 +78,12 @@ export function CheckoutForm() {
         return;
       }
 
-      // Bangun template WhatsApp di klien dari cart yang masih di memori,
-      // buka WA, lalu tampilkan halaman sukses.
-      const waUrl = buildWhatsAppUrl({
-        orderCode: res.orderCode,
-        customerName: payload.customer_name,
-        customerPhone: payload.customer_phone,
-        pickupMethod: payload.pickup_method,
-        address: payload.address,
-        notes: payload.notes,
-        items: items.map((i) => ({
-          name: i.name,
-          variant: i.variant,
-          quantity: i.qty,
-          unit_price: i.unit_price,
-          subtotal: i.unit_price * i.qty,
-        })),
-        total,
-      });
-
+      // Redirect ke halaman sukses membawa URL WA (dibangun server dari data DB).
+      // Tombol <a> di halaman sukses = gesture valid, tak kena popup blocker.
       clear();
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-      router.push(`/checkout/sukses?order=${encodeURIComponent(res.orderCode)}`);
+      router.push(
+        `/checkout/sukses?order=${encodeURIComponent(res.orderCode)}&wa=${encodeURIComponent(res.whatsappUrl)}`
+      );
     });
   }
 
