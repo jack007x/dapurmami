@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/guard";
 import { orderPayloadSchema } from "@/lib/validations";
-import type { OrderStatus } from "@/lib/validations";
+import { orderStatusValues, type OrderStatus } from "@/lib/order-meta";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export type CreateOrderResult =
@@ -87,18 +87,15 @@ export async function createOrder(formData: FormData): Promise<CreateOrderResult
 
 /** Ubah status pesanan (admin). */
 export async function updateOrderStatus(orderId: string, status: string) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/admin/login");
+  const { supabase } = await requireAdmin();
 
-  const allowed = ["pending", "confirmed", "baking", "done", "cancelled"] as const;
-  if (!allowed.includes(status as typeof allowed[number])) {
+  if (!orderStatusValues.includes(status as OrderStatus)) {
     return { ok: false as const, error: "Status tidak valid" };
   }
 
   const { error } = await supabase
     .from("orders")
-    .update({ status: status as typeof allowed[number] })
+    .update({ status: status as OrderStatus })
     .eq("id", orderId);
   if (error) return { ok: false as const, error: error.message };
 
@@ -108,9 +105,7 @@ export async function updateOrderStatus(orderId: string, status: string) {
 
 /** Ringkasan angka untuk dashboard admin — dihitung di DB, bukan di app. */
 export async function getAdminStats() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/admin/login");
+  const { supabase } = await requireAdmin();
 
   // Sebelumnya: select semua baris lalu filter di JS → O(n) memori & transfer.
   // Sekarang: head+count per status, hanya angka yang lewat jaringan (4 query ringan, paralel).
@@ -138,20 +133,41 @@ export async function getAdminStats() {
   };
 }
 
-/** Ambil daftar pesanan untuk dashboard (admin only). */
-export async function getAdminOrders() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/admin/login");
+/**
+ * Daftar pesanan untuk dashboard: 8 baris teratas, tanpa join order_items.
+ * Dulu mengambil 200 order + SEMUA itemnya hanya untuk render 8 baris nama+total.
+ */
+export async function getAdminOrders(limit = 8) {
+  const { supabase } = await requireAdmin();
+
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, order_code, customer_name, total_amount, status, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error("getAdminOrders:", error.message);
+    return [];
+  }
+  return data ?? [];
+}
+
+/**
+ * Daftar pesanan untuk /admin/pesanan: butuh detail item, jadi join.
+ * Dashboard memakai getAdminOrders() yang lebih ringan.
+ */
+export async function getAdminOrdersWithItems(limit = 200) {
+  const { supabase } = await requireAdmin();
 
   const { data, error } = await supabase
     .from("orders")
     .select("*, items:order_items(*)")
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(limit);
 
   if (error) {
-    console.error("getAdminOrders:", error.message);
+    console.error("getAdminOrdersWithItems:", error.message);
     return [];
   }
   return data ?? [];

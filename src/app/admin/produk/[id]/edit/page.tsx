@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { requireAdmin, getCategoryOptions } from "@/lib/supabase/guard";
 import { ProductForm } from "@/components/admin/product-form";
 
 export const metadata: Metadata = {
@@ -15,13 +14,11 @@ export default async function EditProductPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/admin/login");
+  const { supabase } = await requireAdmin();
 
-  const [{ data: product }, { data: categories }] = await Promise.all([
+  const [{ data: product }, categories] = await Promise.all([
     supabase.from("products").select("*").eq("id", id).maybeSingle(),
-    supabase.from("categories").select("id, name").order("sort_order"),
+    getCategoryOptions(supabase),
   ]);
   if (!product) notFound();
 

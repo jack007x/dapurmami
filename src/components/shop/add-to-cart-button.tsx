@@ -11,9 +11,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useCart, type CartItem } from "@/components/cart/cart-provider";
-import { formatRupiah } from "@/lib/format";
-
-type Variant = { name: string; price_delta: number };
+import { variantDeltaLabel, type Variant } from "@/components/shop/variant-picker";
 
 export function AddToCartButton({
   product,
@@ -78,7 +76,7 @@ export function AddToCartButton({
                   <span className="font-medium">{v.name}</span>
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {v.price_delta > 0 ? `+${formatRupiah(v.price_delta)}` : "—"}
+                  {variantDeltaLabel(v.price_delta)}
                 </span>
               </label>
             ))}

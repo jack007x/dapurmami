@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { useCart, itemKey } from "@/components/cart/cart-provider";
 import { checkoutSchema, type CheckoutFormValues } from "@/lib/validations";
+import { PICKUP_METHOD_LABEL } from "@/lib/order-meta";
 import { formatRupiah } from "@/lib/format";
 import { createOrder } from "@/actions/orders";
 
@@ -132,8 +133,8 @@ export function CheckoutForm() {
                 <SelectValue placeholder="Pilih metode" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="pickup">Ambil sendiri</SelectItem>
-                <SelectItem value="delivery">Diantar</SelectItem>
+                <SelectItem value="pickup">{PICKUP_METHOD_LABEL.pickup}</SelectItem>
+                <SelectItem value="delivery">{PICKUP_METHOD_LABEL.delivery}</SelectItem>
               </SelectContent>
             </Select>
           </div>

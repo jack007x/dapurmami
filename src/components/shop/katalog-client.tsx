@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ProductGrid } from "@/components/shop/product-grid";
 import { cn } from "@/lib/utils";
-import type { ProductWithCategory } from "@/lib/queries";
+import type { CardProduct } from "@/lib/queries";
 
 /**
  * Subscribe ke ?kategori= di URL sebagai sumber state (sistem eksternal).
@@ -34,7 +34,7 @@ export function KatalogFilter({
   products,
   categories,
 }: {
-  products: ProductWithCategory[];
+  products: CardProduct[];
   categories: { id: string; name: string; slug: string }[];
 }) {
   const active = useKategoriParam();

@@ -1,8 +1,8 @@
 import { ProductCard } from "@/components/shop/product-card";
-import type { ProductWithCategory } from "@/lib/queries";
+import type { CardProduct } from "@/lib/queries";
 
 /** Server Component — grid responsif produk. */
-export function ProductGrid({ products }: { products: ProductWithCategory[] }) {
+export function ProductGrid({ products }: { products: CardProduct[] }) {
   if (products.length === 0) {
     return (
       <div className="py-16 text-center text-muted-foreground">

@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { getProductBySlug, getProducts } from "@/lib/queries";
+import { getProducts, getProductBySlug, getRelatedProducts } from "@/lib/queries";
 import { ProductDetailActions } from "@/components/shop/product-detail-actions";
 import { formatRupiah } from "@/lib/format";
 
@@ -51,10 +51,11 @@ export default async function ProductPage({
   if (!product) notFound();
 
   const variants = (product.variants ?? []) as { name: string; price_delta: number }[];
-  // getProducts juga cached → kategori sama bisa dipakai ulang tanpa query baru.
-  const related = (await getProducts({ category: product.category?.slug }))
-    .filter((p) => p.id !== product.id)
-    .slice(0, 4);
+  // Query terpisah + limit 5: dulu memakai getProducts({category}) yang menarik
+  // SELURUH kategori (lengkap dengan description) lalu menyaring 4 di JS.
+  const related = product.category
+    ? await getRelatedProducts(product.category.slug, product.id)
+    : [];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">

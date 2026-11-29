@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAdminOrders } from "@/actions/orders";
+import { getAdminOrdersWithItems } from "@/actions/orders";
 import { OrdersTable } from "@/components/admin/orders-table";
 
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminOrdersPage() {
-  const orders = await getAdminOrders();
+  const orders = await getAdminOrdersWithItems();
 
   return (
     <div className="space-y-6">

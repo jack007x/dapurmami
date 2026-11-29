@@ -11,6 +11,8 @@ import { cache } from "react";
  * publik jadi dynamic, X-Vercel-Cache selalu MISS, DB di-query tiap request.
  */
 import { createPublicClient } from "@/lib/supabase/public";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
 
 export type ProductWithCategory = {
   id: string;
@@ -24,22 +26,46 @@ export type ProductWithCategory = {
   category: { name: string; slug: string } | null;
 };
 
-// Satu sumber kolom select: hindari duplikasi string & lupa update di 3 tempat.
+/**
+ * Kolom minimal untuk kartu produk (grid katalog, grid home, grid terkait).
+ * `description` sengaja tak diambil: tak pernah dirender di kartu, jadi tidak
+ * ikut membesarkan payload ISR yang juga di-serialize ke klien (KatalogFilter).
+ */
+const CARD_COLUMNS =
+  "id, name, slug, price, image_url, is_featured, variants, category:categories(name, slug)";
+
+export type CardProduct = {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  image_url: string | null;
+  is_featured: boolean;
+  variants: { name: string; price_delta: number }[];
+  category: { name: string; slug: string } | null;
+};
+
+function productsQuery(supabase: SupabaseClient<Database>, columns: string) {
+  return supabase
+    .from("products")
+    .select(columns)
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+}
+
+/**
+ * Satu sumber kolom select: hindari duplikasi string & lupa update di 3 tempat.
+ */
 const PRODUCT_COLUMNS =
   "id, name, slug, description, price, image_url, variants, is_featured, category:categories(name, slug)";
 
+/** Grid produk (home + katalog). Hanya kolom kartu, tanpa description. */
 export const getProducts = cache(
-  async (
-    opts: { category?: string; featuredOnly?: boolean } = {}
-  ): Promise<ProductWithCategory[]> => {
+  async (opts: { category?: string; featuredOnly?: boolean } = {}): Promise<CardProduct[]> => {
     const supabase = createPublicClient();
 
-    let query = supabase
-      .from("products")
-      .select(PRODUCT_COLUMNS)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false });
+    let query = productsQuery(supabase, CARD_COLUMNS);
 
     if (opts.category) query = query.eq("categories.slug", opts.category);
     if (opts.featuredOnly) query = query.eq("is_featured", true);
@@ -49,7 +75,29 @@ export const getProducts = cache(
       console.error("getProducts:", error.message);
       return [];
     }
-    return (data ?? []) as unknown as ProductWithCategory[];
+    return (data ?? []) as unknown as CardProduct[];
+  }
+);
+
+/**
+ * Produk terkait untuk halaman detail: satu kategori, maks 4 kartu, kolom kartu.
+ * `limit(5)` — cukup untuk 4 kartu + 1 yang nanti dibuang (produk sendiri).
+ * Index pendukung: products_category_active_sort_idx (migration 0007).
+ */
+export const getRelatedProducts = cache(
+  async (categorySlug: string, excludeId: string): Promise<CardProduct[]> => {
+    const supabase = createPublicClient();
+    const { data, error } = await productsQuery(supabase, CARD_COLUMNS)
+      .eq("categories.slug", categorySlug)
+      .limit(5);
+
+    if (error) {
+      console.error("getRelatedProducts:", error.message);
+      return [];
+    }
+    return ((data ?? []) as unknown as CardProduct[])
+      .filter((p) => p.id !== excludeId)
+      .slice(0, 4);
   }
 );
 

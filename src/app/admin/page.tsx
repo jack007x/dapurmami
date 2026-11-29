@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getAdminOrders, getAdminStats } from "@/actions/orders";
 import { formatRupiah, formatTanggal } from "@/lib/format";
+import { ORDER_STATUS_META } from "@/lib/order-meta";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -13,14 +14,6 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-
-const STATUS_LABEL: Record<string, { label: string; variant: "secondary" | "default" | "destructive" | "outline" }> = {
-  pending: { label: "Baru", variant: "secondary" },
-  confirmed: { label: "Dikonfirmasi", variant: "default" },
-  baking: { label: "Dibuat", variant: "default" },
-  done: { label: "Selesai", variant: "outline" },
-  cancelled: { label: "Batal", variant: "destructive" },
-};
 
 export default async function AdminDashboard() {
   const [stats, orders] = await Promise.all([getAdminStats(), getAdminOrders()]);
@@ -70,7 +63,7 @@ export default async function AdminDashboard() {
           ) : (
             <ul className="divide-y divide-border">
               {recent.map((o) => {
-                const s = STATUS_LABEL[o.status] ?? STATUS_LABEL.pending;
+                const s = ORDER_STATUS_META[o.status];
                 return (
                   <li key={o.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">

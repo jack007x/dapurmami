@@ -44,11 +44,5 @@ export const orderPayloadSchema = checkoutSchema.extend({
   items: z.array(cartItemSchema).min(1, "Keranjang kosong"),
 });
 
-export const orderStatusValues = [
-  "pending",
-  "confirmed",
-  "baking",
-  "done",
-  "cancelled",
-] as const;
-export type OrderStatus = (typeof orderStatusValues)[number];
+// Label & konstanta status pindah ke src/lib/order-meta.ts — itu modul tanpa
+// zod, jadi komponen klien tidak ikut memuat validasi hanya demi label.

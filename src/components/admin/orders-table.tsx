@@ -13,15 +13,12 @@ import {
 } from "@/components/ui/table";
 import { formatRupiah, formatTanggal } from "@/lib/format";
 import { updateOrderStatus } from "@/actions/orders";
-import { orderStatusValues, type OrderStatus } from "@/lib/validations";
-
-const STATUS_LABEL: Record<OrderStatus, { label: string; variant: "secondary" | "default" | "destructive" | "outline" }> = {
-  pending: { label: "Baru", variant: "secondary" },
-  confirmed: { label: "Dikonfirmasi", variant: "default" },
-  baking: { label: "Dibuat", variant: "default" },
-  done: { label: "Selesai", variant: "outline" },
-  cancelled: { label: "Batal", variant: "destructive" },
-};
+import {
+  orderStatusValues,
+  ORDER_STATUS_META,
+  PICKUP_METHOD_LABEL,
+  type OrderStatus,
+} from "@/lib/order-meta";
 
 type OrderRow = {
   id: string;
@@ -89,7 +86,7 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
                     <div className="text-xs text-muted-foreground">{o.customer_phone}</div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    {o.pickup_method === "delivery" ? "Diantar" : "Ambil"}
+                    {PICKUP_METHOD_LABEL[o.pickup_method]}
                   </TableCell>
                   <TableCell className="hidden font-semibold text-accent sm:table-cell">
                     {formatRupiah(o.total_amount)}
@@ -103,7 +100,7 @@ export function OrdersTable({ orders }: { orders: OrderRow[] }) {
                     >
                       {orderStatusValues.map((v) => (
                         <option key={v} value={v}>
-                          {STATUS_LABEL[v].label}
+                          {ORDER_STATUS_META[v].label}
                         </option>
                       ))}
                     </select>

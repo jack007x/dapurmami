@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { requireAdmin, getCategoryOptions } from "@/lib/supabase/guard";
 import { ProductForm } from "@/components/admin/product-form";
 
 export const metadata: Metadata = {
@@ -9,14 +8,8 @@ export const metadata: Metadata = {
 };
 
 export default async function NewProductPage() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/admin/login");
-
-  const { data: categories } = await supabase
-    .from("categories")
-    .select("id, name")
-    .order("sort_order");
+  const { supabase } = await requireAdmin();
+  const categories = await getCategoryOptions(supabase);
 
   return (
     <div className="space-y-6">

@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart, type CartItem } from "@/components/cart/cart-provider";
+import { QtyStepper, VariantPicker, type Variant } from "@/components/shop/variant-picker";
 import { formatRupiah } from "@/lib/format";
-
-type Variant = { name: string; price_delta: number };
 
 export function ProductDetailActions({
   product,
@@ -31,48 +30,12 @@ export function ProductDetailActions({
       {variants.length > 0 && (
         <div>
           <p className="mb-2 text-sm font-medium">Pilih varian</p>
-          <div className="flex flex-wrap gap-2">
-            {variants.map((variant, idx) => (
-              <button
-                key={variant.name}
-                type="button"
-                onClick={() => setSelected(idx)}
-                className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
-                  idx === selected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background text-muted-foreground hover:border-primary/40"
-                }`}
-              >
-                {variant.name}
-                {variant.price_delta > 0 && ` (+${formatRupiah(variant.price_delta)})`}
-              </button>
-            ))}
-          </div>
+          <VariantPicker variants={variants} selected={selected} onSelect={setSelected} />
         </div>
       )}
 
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-1 rounded-full border border-border p-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 rounded-full"
-            onClick={() => setQty(Math.max(1, qty - 1))}
-            aria-label="Kurangi"
-          >
-            <Minus className="size-4" />
-          </Button>
-          <span className="w-8 text-center font-medium">{qty}</span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 rounded-full"
-            onClick={() => setQty(Math.min(50, qty + 1))}
-            aria-label="Tambah"
-          >
-            <Plus className="size-4" />
-          </Button>
-        </div>
+        <QtyStepper qty={qty} onChange={setQty} />
         <p className="text-sm text-muted-foreground">
           Total: <span className="font-bold text-primary">{formatRupiah(unitPrice * qty)}</span>
         </p>

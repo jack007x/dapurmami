@@ -2,11 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { formatRupiah } from "@/lib/format";
-import type { ProductWithCategory } from "@/lib/queries";
+import type { CardProduct } from "@/lib/queries";
 import { AddToCartButton } from "@/components/shop/add-to-cart-button";
 
 /** Server Component — render katalog tanpa JS klien. */
-export function ProductCard({ product }: { product: ProductWithCategory }) {
+export function ProductCard({ product }: { product: CardProduct }) {
   const hasVariants = product.variants?.length > 0;
 
   return (
