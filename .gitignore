@@ -44,3 +44,5 @@ next-env.d.ts
 .env*
 supabase/.temp/
 ADMIN_LOGIN.txt
+svc.key
+*.key
