@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { orderPayloadSchema } from "@/lib/validations";
+import type { OrderStatus } from "@/lib/validations";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export type CreateOrderResult =
@@ -105,22 +106,34 @@ export async function updateOrderStatus(orderId: string, status: string) {
   return { ok: true as const };
 }
 
-/** Ringkasan angka untuk dashboard admin. */
+/** Ringkasan angka untuk dashboard admin — dihitung di DB, bukan di app. */
 export async function getAdminStats() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/admin/login");
 
-  const [orders, products] = await Promise.all([
-    supabase.from("orders").select("status"),
+  // Sebelumnya: select semua baris lalu filter di JS → O(n) memori & transfer.
+  // Sekarang: head+count per status, hanya angka yang lewat jaringan (4 query ringan, paralel).
+  const countFor = (status?: string) => {
+    let q = supabase.from("orders").select("id", { count: "exact", head: true });
+    if (status) {
+      const list = status.split(",") as readonly OrderStatus[];
+      q = q.in("status", list);
+    }
+    return q;
+  };
+
+  const [pending, baking, done, products] = await Promise.all([
+    countFor("pending"),
+    countFor("confirmed,baking"),
+    countFor("done"),
     supabase.from("products").select("id", { count: "exact", head: true }),
   ]);
 
-  const list = (orders.data ?? []) as { status: string }[];
   return {
-    pending: list.filter((o) => o.status === "pending").length,
-    baking: list.filter((o) => o.status === "baking" || o.status === "confirmed").length,
-    done: list.filter((o) => o.status === "done").length,
+    pending: pending.count ?? 0,
+    baking: baking.count ?? 0,
+    done: done.count ?? 0,
     products: products.count ?? 0,
   };
 }

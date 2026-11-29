@@ -1,10 +1,16 @@
 import "server-only";
+import { cache } from "react";
 
 /**
- * Helper query untuk Server Components.
+ * Helper query untuk Server Components publik.
  * TIDAK memakai "use server" — ini modul biasa, bukan Server Action.
+ *
+ * Memakai `createPublicClient` (tanpa cookies) supaya route boleh di-ISR:
+ * data katalog tidak bergantung sesi, jadi tidak perlu dynamic rendering.
+ * Sebelumnya `createServerClient` memanggil `await cookies()` → semua halaman
+ * publik jadi dynamic, X-Vercel-Cache selalu MISS, DB di-query tiap request.
  */
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 
 export type ProductWithCategory = {
   id: string;
@@ -18,48 +24,59 @@ export type ProductWithCategory = {
   category: { name: string; slug: string } | null;
 };
 
-export async function getProducts(opts: {
-  category?: string;
-  featuredOnly?: boolean;
-} = {}): Promise<ProductWithCategory[]> {
-  const supabase = await createClient();
+// Satu sumber kolom select: hindari duplikasi string & lupa update di 3 tempat.
+const PRODUCT_COLUMNS =
+  "id, name, slug, description, price, image_url, variants, is_featured, category:categories(name, slug)";
 
-  let query = supabase
-    .from("products")
-    .select("id, name, slug, description, price, image_url, variants, is_featured, category:categories(name, slug)")
-    .eq("is_active", true)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
+export const getProducts = cache(
+  async (
+    opts: { category?: string; featuredOnly?: boolean } = {}
+  ): Promise<ProductWithCategory[]> => {
+    const supabase = createPublicClient();
 
-  if (opts.category) query = query.eq("categories.slug", opts.category);
-  if (opts.featuredOnly) query = query.eq("is_featured", true);
+    let query = supabase
+      .from("products")
+      .select(PRODUCT_COLUMNS)
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
 
-  const { data, error } = await query;
-  if (error) {
-    console.error("getProducts:", error.message);
-    return [];
+    if (opts.category) query = query.eq("categories.slug", opts.category);
+    if (opts.featuredOnly) query = query.eq("is_featured", true);
+
+    const { data, error } = await query;
+    if (error) {
+      console.error("getProducts:", error.message);
+      return [];
+    }
+    return (data ?? []) as unknown as ProductWithCategory[];
   }
-  return (data ?? []) as unknown as ProductWithCategory[];
-}
+);
 
-export async function getProductBySlug(slug: string): Promise<ProductWithCategory | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select("id, name, slug, description, price, image_url, variants, is_featured, category:categories(name, slug)")
-    .eq("slug", slug)
-    .eq("is_active", true)
-    .maybeSingle();
+/**
+ * Di-cache per-request dengan React `cache()`: dipanggil dua kali
+ * (generateMetadata + render halaman) → hanya satu query DB.
+ */
+export const getProductBySlug = cache(
+  async (slug: string): Promise<ProductWithCategory | null> => {
+    const supabase = createPublicClient();
+    const { data, error } = await supabase
+      .from("products")
+      .select(PRODUCT_COLUMNS)
+      .eq("slug", slug)
+      .eq("is_active", true)
+      .maybeSingle();
 
-  if (error) {
-    console.error("getProductBySlug:", error.message);
-    return null;
+    if (error) {
+      console.error("getProductBySlug:", error.message);
+      return null;
+    }
+    return (data as unknown as ProductWithCategory) ?? null;
   }
-  return (data as unknown as ProductWithCategory) ?? null;
-}
+);
 
 export async function getCategories(): Promise<{ id: string; name: string; slug: string }[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("categories")
     .select("id, name, slug")

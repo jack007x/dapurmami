@@ -2,11 +2,13 @@ import Link from "next/link";
 import { CakeSlice, Camera, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CartButton } from "@/components/cart/cart-button";
+import { CartProvider } from "@/components/cart/cart-provider";
 
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Dapur Mami";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
   return (
+    <CartProvider>
     <>
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
@@ -72,5 +74,6 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         </div>
       </footer>
     </>
+    </CartProvider>
   );
 }

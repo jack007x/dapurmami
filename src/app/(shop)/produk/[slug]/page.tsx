@@ -12,6 +12,15 @@ import { formatRupiah } from "@/lib/format";
 
 export const revalidate = 60;
 
+/**
+ * Prerender semua slug produk saat build → halaman detail jadi static.
+ * Produk baru otomatis muncul lewat ISR (revalidate 60s).
+ */
+export async function generateStaticParams() {
+  const products = await getProducts();
+  return products.map((p) => ({ slug: p.slug }));
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -37,10 +46,12 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  // getProductBySlug di-cache per request (dipakai juga oleh generateMetadata).
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
   const variants = (product.variants ?? []) as { name: string; price_delta: number }[];
+  // getProducts juga cached → kategori sama bisa dipakai ulang tanpa query baru.
   const related = (await getProducts({ category: product.category?.slug }))
     .filter((p) => p.id !== product.id)
     .slice(0, 4);

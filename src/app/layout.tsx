@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
-import { CartProvider } from "@/components/cart/cart-provider";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -37,10 +36,8 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${jakarta.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        <CartProvider>
-          {children}
-          <Toaster position="top-center" richColors />
-        </CartProvider>
+        {children}
+        <Toaster position="top-center" richColors />
       </body>
     </html>
   );
